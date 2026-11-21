@@ -1,0 +1,22 @@
+# Dependencies (vendor bundles are committed on purpose)
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Local test harness
+.harness/
+*.test.local.*
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+
+*.zip
