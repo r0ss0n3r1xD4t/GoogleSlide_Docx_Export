@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Google Docs/Slides Export",
+  "version": "0.3.0",
+  "description": "Export one or more open Google Slides and Docs files to PPTX or DOCX with parallel progress tracking.",
+  "permissions": ["activeTab", "storage", "tabs", "downloads"],
+  "host_permissions": [
+    "https://docs.google.com/presentation/*",
+    "https://docs.google.com/document/*",
+    "https://*.googleusercontent.com/*",
+    "https://lh3.googleusercontent.com/*"
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Export Google file",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/presentation/*",
+        "https://docs.google.com/document/*"
+      ],
+      "js": ["vendor/pptxgen.bundle.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["vendor/docx.mjs"],
+      "matches": ["https://docs.google.com/*"]
+    }
+  ]
+}

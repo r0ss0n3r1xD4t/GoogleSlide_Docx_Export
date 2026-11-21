@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Google Export</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f8fb;
+        --surface: #ffffff;
+        --surface-soft: #eef4ff;
+        --ink: #172033;
+        --muted: #526174;
+        --line: #d9e1ec;
+        --primary: #2563eb;
+        --primary-strong: #1d4ed8;
+        --success: #087a55;
+        --success-soft: #e5f6ef;
+        --danger: #b42318;
+        --danger-soft: #fff0ed;
+        --queued: #667085;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        width: 420px;
+        margin: 0;
+        padding: 12px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid rgba(37, 99, 235, 0.25);
+        outline-offset: 2px;
+      }
+
+      .shell {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .mark {
+        width: 34px;
+        height: 34px;
+        flex: 0 0 auto;
+        border-radius: 10px;
+        object-fit: cover;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 16px;
+        line-height: 1.25;
+      }
+
+      .subtitle {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+
+      .content {
+        padding: 14px 16px 16px;
+      }
+
+      .summary {
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .summary-top,
+      .section-head,
+      .settings-row,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .summary-label,
+      h2 {
+        font-size: 12px;
+        font-weight: 750;
+      }
+
+      .summary-percent {
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .bar,
+      .job-bar {
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e7edf5;
+      }
+
+      .bar {
+        height: 8px;
+        margin-top: 7px;
+      }
+
+      .bar-fill,
+      .job-bar-fill {
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--primary);
+        transition: width 180ms ease-out, background-color 180ms ease-out;
+      }
+
+      .summary-status {
+        min-height: 17px;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.45;
+      }
+
+      .files-section {
+        margin-top: 14px;
+      }
+
+      .section-action {
+        min-height: 28px;
+        border: 0;
+        padding: 4px 0;
+        color: var(--primary-strong);
+        background: transparent;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .section-action:disabled {
+        color: #98a2b3;
+        cursor: default;
+      }
+
+      .file-list {
+        max-height: 275px;
+        margin-top: 8px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--surface);
+      }
+
+      .file-row {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        min-height: 58px;
+        padding: 10px;
+      }
+
+      .file-row + .file-row {
+        border-top: 1px solid var(--line);
+      }
+
+      .file-checkbox {
+        width: 16px;
+        height: 16px;
+        margin: 8px 0 0;
+        flex: 0 0 auto;
+        accent-color: var(--primary);
+      }
+
+      .file-icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        flex: 0 0 auto;
+        border-radius: 8px;
+        color: var(--primary-strong);
+        background: var(--surface-soft);
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .file-main {
+        min-width: 0;
+        flex: 1;
+        border-radius: 4px;
+      }
+
+      .file-title {
+        overflow: hidden;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.35;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-detail {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 10.5px;
+        line-height: 1.35;
+      }
+
+      .state-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .state-text.done {
+        color: var(--success);
+      }
+
+      .state-text.error {
+        color: var(--danger);
+      }
+
+      .job-bar {
+        height: 4px;
+        margin-top: 7px;
+      }
+
+      .file-row.done .job-bar-fill {
+        background: var(--success);
+      }
+
+      .file-row.error .job-bar-fill {
+        background: var(--danger);
+      }
+
+      .empty-state {
+        padding: 22px 18px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+        text-align: center;
+      }
+
+      .settings-row {
+        margin-top: 12px;
+      }
+
+      .settings-row label {
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 650;
+      }
+
+      select {
+        min-height: 32px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 28px 5px 9px;
+        color: var(--ink);
+        background: var(--surface);
+        font-size: 12px;
+      }
+
+      .actions {
+        margin-top: 12px;
+      }
+
+      .actions button {
+        min-height: 38px;
+        border: 0;
+        border-radius: 9px;
+        padding: 9px 13px;
+        font-size: 12.5px;
+        font-weight: 750;
+        cursor: pointer;
+      }
+
+      .primary {
+        flex: 1;
+        color: #ffffff;
+        background: var(--primary);
+      }
+
+      .primary:hover {
+        background: var(--primary-strong);
+      }
+
+      .primary:disabled {
+        color: #ffffff;
+        background: #98a2b3;
+        cursor: default;
+      }
+
+      .secondary {
+        color: #344054;
+        background: #edf1f6;
+      }
+
+      .secondary:hover {
+        background: #e3e8ef;
+      }
+
+      .secondary:disabled {
+        color: #98a2b3;
+        cursor: default;
+      }
+
+      .hint {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 10.5px;
+        line-height: 1.4;
+        text-align: center;
+      }
+
+      .credit {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 10px;
+        font-style: italic;
+        text-align: center;
+        opacity: 0.7;
+      }
+
+      .summary.done .bar-fill {
+        background: var(--success);
+      }
+
+      .summary.error .bar-fill {
+        background: var(--danger);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bar-fill,
+        .job-bar-fill {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <img class="mark" src="icon48.png" alt="" aria-hidden="true">
+        <div>
+          <h1>Google Export</h1>
+          <p class="subtitle">Xuất nhiều Slides và Docs cùng lúc.</p>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="summary" id="summary" aria-live="polite">
+          <div class="summary-top">
+            <span class="summary-label" id="summaryLabel">Sẵn sàng</span>
+            <span class="summary-percent" id="summaryPercent">0%</span>
+          </div>
+          <div class="bar" id="overallBar" role="progressbar" aria-label="Tiến trình tổng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="bar-fill" id="overallBarFill"></div>
+          </div>
+          <p class="summary-status" id="summaryStatus">Đang tìm các file Google trong cửa sổ này.</p>
+        </div>
+
+        <section class="files-section" aria-labelledby="filesHeading">
+          <div class="section-head">
+            <h2 id="filesHeading">Tệp đang mở</h2>
+            <button class="section-action" id="toggleAllBtn" type="button">Bỏ chọn tất cả</button>
+          </div>
+          <div class="file-list" id="fileList"></div>
+        </section>
+
+        <div class="settings-row">
+          <label for="concurrencySelect">Số file chạy song song</label>
+          <select id="concurrencySelect" aria-label="Số file chạy song song">
+            <option value="1">1 luồng</option>
+            <option value="2">2 luồng</option>
+            <option value="3">3 luồng</option>
+            <option value="4" selected>4 luồng</option>
+            <option value="5">5 luồng</option>
+            <option value="6">6 luồng</option>
+          </select>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="exportBtn" type="button" disabled>Xuất file đã chọn</button>
+          <button class="secondary" id="resetBtn" type="button">Làm mới</button>
+        </div>
+        <p class="hint" id="hint">Bạn có thể đóng popup; hàng đợi vẫn tiếp tục chạy nền.</p>
+        <p class="credit">made with ♥ by Baby Ovaltine :3</p>
+      </section>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
