@@ -92,6 +92,30 @@
     return !NON_SLIDE_IMAGE_RE.test(url);
   }
 
+  // Google's render endpoint embeds each slide with showText=0, which drops every live
+  // text box from the image: a title-only slide comes back as a bare background, and
+  // any deck that keeps its copy in HTML overlays loses all of its words. showText is
+  // not covered by the hmac signature, so it can be flipped to 1 to bake the text back
+  // in; w/h are unsigned too, so the same URL can ask for the full 1920px render.
+  function slideImageUrlWithText(rawUrl) {
+    if (!rawUrl) return '';
+    try {
+      const url = new URL(rawUrl, location.href);
+      if (!url.searchParams.has('showText')) return rawUrl;
+      url.searchParams.set('showText', '1');
+
+      const width = Number(url.searchParams.get('w'));
+      const height = Number(url.searchParams.get('h'));
+      if (width > 0 && height > 0) {
+        url.searchParams.set('w', String(SLIDE_MAX_PX));
+        url.searchParams.set('h', String(Math.max(1, Math.round((SLIDE_MAX_PX * height) / width))));
+      }
+      return url.toString();
+    } catch {
+      return rawUrl;
+    }
+  }
+
   // Climb from a notes element to the SMALLEST ancestor that owns exactly one slide
   // image. Using closest('[class*="slide"]') was wrong: a wrapper like ".deck" or
   // ".slide-list" matches the substring too and collapsed several slides into one.
@@ -113,15 +137,25 @@
     return null;
   }
 
+  // Google marks every slide in /htmlpresent with a .slide group that owns exactly one
+  // render image, so those elements are the authority for slide count and order. The
+  // notes heuristic below only supplements them when the markup does not expose them.
+  function slideElements() {
+    const nodes = Array.from(document.querySelectorAll('.slide'));
+    return nodes.filter((node) => !nodes.some((other) => other !== node && other.contains(node)));
+  }
+
   function parseSlidesFromHtml() {
     const bgRe = /background-image\s*:\s*url\(\s*(["']?)([^"')]+)\1\s*\)/gi;
 
     const noteNodes = Array.from(document.querySelectorAll('[class*="slide-notes"]'));
 
-    const hosts = [];
+    const hosts = slideElements();
     for (const node of noteNodes) {
       const host = slideHostFor(node, bgRe);
-      if (host) hosts.push(host);
+      if (host && !hosts.some((existing) => existing.contains(host) || host.contains(existing))) {
+        hosts.push(host);
+      }
     }
 
     // Deck markup without per-slide notes: fall back to elements that own a slide image.
@@ -165,6 +199,7 @@
         slideNo: slides.length + 1,
         pageId,
         imageUrl,
+        renderUrl: slideImageUrlWithText(imageUrl),
         notes: notesNode ? cleanHtmlText(notesNode.innerHTML) : '',
       });
     }
@@ -208,18 +243,29 @@
   }
 
   async function fetchImageData(slide) {
-    const response = await fetch(slide.imageUrl, { credentials: 'include' });
-    if (!response.ok) {
-      throw new Error(`Slide ${slide.slideNo}: image fetch failed with HTTP ${response.status}`);
+    // The text-baked render is preferred; the raw URL stays as a fallback in case a
+    // future build drops showText or rejects the larger render dimensions.
+    const candidates = [slide.renderUrl, slide.imageUrl].filter(
+      (url, index, all) => url && all.indexOf(url) === index,
+    );
+
+    let lastError;
+    for (const url of candidates) {
+      try {
+        const response = await fetch(url, { credentials: 'include' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('empty image response');
+
+        // PptxGenJS only accepts png/jpg/gif data URLs, so re-encode anything else (e.g. WebP).
+        return await blobToPptxDataUrl(blob);
+      } catch (error) {
+        lastError = error;
+      }
     }
 
-    const blob = await response.blob();
-    if (!blob.size) {
-      throw new Error(`Slide ${slide.slideNo}: empty image response`);
-    }
-
-    // PptxGenJS only accepts png/jpg/gif data URLs, so re-encode anything else (e.g. WebP).
-    return blobToPptxDataUrl(blob);
+    throw new Error(`Slide ${slide.slideNo}: image fetch failed (${lastError?.message || 'no URL'})`);
   }
 
   // Encode to JPEG at no more than SLIDE_MAX_PX wide. Slides are photographic
